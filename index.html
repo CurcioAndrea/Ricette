@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Lievitati</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3f5b3a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#eef1ea;--card:#fff;--ink:#1f2a24;--mute:#5d6b62;--line:#d5dccf;--acc:#3f5b3a;--sun:#e0a526;--sunbg:#fbf0d4}
+@media (prefers-color-scheme:dark){:root{--bg:#151b17;--card:#1f2822;--ink:#e9efe8;--mute:#9bab9f;--line:#33403a;--acc:#8fb987;--sun:#e0a526;--sunbg:#3a3017}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1,h2{font-family:Georgia,serif;font-weight:700;margin:8px 0 16px}
+h1{font-size:2rem}h2{font-size:1.6rem}h3{font-size:1.05rem;margin:24px 0 8px;color:var(--mute);font-weight:600}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.item{display:flex;justify-content:space-between;align-items:center;width:100%;padding:18px 16px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;text-align:left;font-size:1.15rem;font-family:Georgia,serif}
+.item small{display:block;font:0.85rem system-ui,sans-serif;color:var(--mute);margin-top:2px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--sun);flex:none}
+.back{background:none;border:0;color:var(--acc);padding:8px 0;font-size:1rem}
+.stepper{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stepper label{flex:1;font-weight:600}
+.stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:1.5rem;line-height:1}
+.stepper input{width:64px;font:700 1.4rem system-ui;text-align:center;border:0;border-bottom:2px solid var(--acc);background:none;color:var(--ink);padding:2px}
+.stepper span{color:var(--mute)}
+.rows{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.row:last-child{border-bottom:0}
+.row b{font-size:1.25rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row small{display:block;color:var(--mute);font-size:0.8rem}
+.row.lm{background:var(--sunbg)}
+.row.lm .tap{color:var(--acc);font-size:0.8rem;font-weight:600}
+.note{padding:10px 14px;color:var(--mute);font-size:0.95rem}
+.tot{margin-top:10px;color:var(--mute);font-size:0.95rem}
+a{color:var(--acc)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.big{font:700 1.9rem Georgia,serif;margin:4px 0 12px}
+.sheet table{width:100%;border-collapse:collapse;margin:8px 0}
+.sheet td{padding:8px 0;border-bottom:1px solid var(--line)}
+.sheet td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.kv b{font-size:1rem;white-space:normal;text-align:right}.kv{align-items:flex-start}.fh{padding:12px 14px 4px;font:700 1.1rem Georgia,serif}
+.rw{border-bottom:1px solid var(--line)}.rw:last-child{border-bottom:0}.rw .row{border-bottom:0}.rw.lm{background:var(--sunbg)}.rw.lm:first-child{border-radius:10px 10px 0 0}.sl{padding:0 14px 12px}.sl input{width:100%;height:32px;accent-color:var(--acc)}.rf{display:block;margin-top:8px;padding:8px 12px;border:1px solid var(--acc);border-radius:8px;background:none;color:var(--acc);font-weight:600;font-size:.85rem}
+.close{width:100%;margin-top:14px;padding:14px;border:0;border-radius:10px;background:var(--acc);color:var(--bg);font-weight:700}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="modal"></div>
+<script>
+// Dati e formule dal file Excel "Dosi per pizza"
+// pct = % sulla base (farina, oppure acqua nella napoletana); fix = quantità per porzione
+const LM = {farinaPct:200, acquaPct:45, nota:"Va fatto prima il rinfresco con il bagnetto di 20 minuti con acqua a 20 gradi e 2 g di zucchero per litro."};
+const R = [
+ {nome:"Focaccia Genovese", unita:"teglie", qta:1, passo:1, farinaPerUnita:512,
+  ingr:[["acqua",60,null,null,"ml"],["lievito fresco birra",0.3,0.3,0.7,"g"],["lievito madre",10,10,20,"g"],["olio",5,3,5,"g"],["sale",3,1.8,3,"g"],["malto",2,2,4,"g"]],
+  extra:[["Salamoia",[["acqua",30,"ml"],["olio",30,"ml"],["sale grosso",5,"g"]]]],
+  link:"https://www.accademianazionalepizzadoc.it/focaccia-genovese-ricetta-fugassa-ligure-originale/"},
+ {nome:"Schiacciata siciliana", unita:"teglia", qta:1, passo:1, farinaPerUnita:500, nota:"Farina: 400 semola - 100 doppio 0 (per 1 teglia)",
+  ingr:[["acqua",70,null,null,"ml"],["sale",2.4,null,null,"g"],["lievito fresco",0.5,null,null,"g"],["zucchero",0.1,null,null,"cucchiaino"]],
+  cottura:"Infornare metà forno, 30 minuti a 180° ventilato (testare 200)",
+  link:"https://blog.giallozafferano.it/ilcaldosaporedelsud/scacciata-di-tuma/"},
+ {nome:"Pizza ripiena", unita:"porzioni", qta:1, passo:1, nota:"Farina 00",
+  fisso:[["farina",600,"g"],["acqua",150,"ml"],["latte",150,"ml"],["sale",15,"g"],["lievito fresco",15,"g"],["olio",130,"ml"]],
+  cottura:"Infornare metà forno, 30 minuti a 180° statico",
+  link:"https://www.ricettemania.it/ricetta-pizza-di-scarola-antonino-cannavacciuolo-16029.html"},
+ {nome:"Pizza in teglia", unita:"teglie", qta:1, passo:1, farinaPerUnita:400,
+  ingr:[["acqua",70,70,80,"ml"],["lievito fresco birra",0.3,0.3,0.7,"g"],["lievito madre",10,10,20,"g"],["olio",3.5,3,5,"g"],["sale",2.3,1.8,3,"g"],["malto",2,2,4,"g"]],
+  cottura:"11 minuti sulla base e 4 minuti in alto, forno modalità pizza a 230°"},
+ {nome:"Pizza Padellino", unita:"padellini", qta:1, passo:1, farinaPerUnita:130, nota:"Il panetto finale è di 220 g",
+  ingr:[["acqua",70,70,80,"ml"],["lievito fresco birra",0.5,0.3,0.7,"g"],["lievito madre",10,10,20,"g"],["olio",3.5,3,5,"g"],["sale",2.3,1.8,3,"g"]]},
+ {nome:"Pizza napoletana", unita:"panetti", qta:3, passo:1, acquaPerUnita:85, farinaAcquaPct:62, baseAcqua:true, panetto:true,
+  nota:"Disciplinare pizza verace napoletana. Panetto di circa 220 g. Acqua 55–62% sulla farina. Sale e lievito sono calcolati sull'acqua.",
+  ingr:[["sale",4.5,4,6,"g"],["lievito fresco birra",0.16,0.01,0.3,"g"]],
+  cottura:"Al bbq con pietra refrattaria"}
+];
+const FARINE=[
+ ["Caputo","Manitoba Oro",0,"75%","Pizza in teglia - Lievito madre",null,"Provare ad aumentare un poco"],
+ ["Caputo","Pizza",0,"> 60%","Pizza napoletana",null,"Provare 65"],
+ ["Molino Vigevano","Teglia",null,"75%","Pizza in teglia","Esselunga",null],
+ ["Molino Pasini","Primitiva",1,">63 ma <70%","Pizza in teglia","Rossetto",null],
+ ["Molino Pasini","Primitiva",2,null,"Pizza in teglia",null,null],
+ ["Caputo","Doppio 0",null,null,"Pizza ripiena - dolci","Rossetto",null]];
+const $=s=>document.querySelector(s);
+const fmt=(x,d)=>{d=d??(x>=10?0:x>=1?1:2);return x.toLocaleString("it-IT",{maximumFractionDigits:d,minimumFractionDigits:0})};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+
+// righe calcolate come nell'Excel; ov = percentuali personalizzate
+function calcola(r,n,ov){
+  const righe=[];let farina,acqua,base;const P=(nome,d)=>ov[nome]??d;
+  if(r.fisso){r.fisso.forEach(([nome,q,u])=>righe.push({nome,q:q*n,u}));}
+  else{
+    if(r.baseAcqua){const fp=P("acqua",r.farinaAcquaPct);acqua=r.acquaPerUnita*n;farina=acqua/fp*100;base=acqua;
+      righe.push({nome:"farina",q:farina,u:"g"},{nome:"acqua",q:acqua,u:"ml",pct:fp,def:r.farinaAcquaPct,min:55,max:62,su:"farina"});}
+    else{farina=r.farinaPerUnita*n;base=farina;righe.push({nome:"farina",q:farina,u:"g"});}
+    r.ingr.forEach(([nome,pct,min,max,u])=>{const p=P(nome,pct);righe.push({nome,q:base*p/100,u,pct:p,def:pct,min,max,su:r.baseAcqua?"acqua":"farina"})});
+  }
+  return righe;
+}
+function rinfresco(N){ // N = lievito madre richiesto dalla ricetta (risultato del rinfresco)
+  const f=LM.farinaPct/100,a=f*LM.acquaPct/100;
+  const S=N/(f+a);           // parto da S: S + f·S + a·S = N + S
+  return {S,farina:f*S,acqua:a*S,tot:N+S};
+}
+function home(){
+  $("#app").innerHTML="<h1>Lievitati</h1>"+R.map((r,i)=>
+    `<button class="item" data-i="${i}"><span>${esc(r.nome)}<small>${(r.ingr||[]).some(x=>x[0]=="lievito madre")?"con lievito madre":"senza lievito madre"}</small></span>${(r.ingr||[]).some(x=>x[0]=="lievito madre")?'<i class="dot"></i>':""}</button>`).join("")+'<h3>Appunti</h3><button class="item" id="fa">Farine<small>Marche, utilizzo, idratazione</small></button>';
+  $("#fa").onclick=()=>location.hash="farine";
+  document.querySelectorAll(".item[data-i]").forEach(b=>b.onclick=()=>location.hash="r"+b.dataset.i);
+}
+let n;
+function ricetta(i){
+  const r=R[i];n=r.qta;const key="lv:"+r.nome;let ov={},cur=[];
+  try{ov=JSON.parse(localStorage.getItem(key))||{}}catch(e){}
+  const save=()=>{try{Object.keys(ov).length?localStorage.setItem(key,JSON.stringify(ov)):localStorage.removeItem(key)}catch(e){}};
+  const b0=calcola(r,n,{});
+  const rg=x=>x.min!=null&&x.max!=null&&x.max>x.min;
+  const st=x=>x.max-x.min<0.5?0.01:x.max-x.min<3?0.1:0.5;
+  const sub=x=>x.pct==null?"":`${fmt(x.pct,2)}% su ${x.su}${rg(x)?` (${fmt(x.min,2)}–${fmt(x.max,2)}%)`:""}${x.pct!==x.def?` · ricetta: ${fmt(x.def,2)}%`:""}`;
+  $("#app").innerHTML=`<button class="back" id="bk">‹ Ricette</button><h2>${esc(r.nome)}</h2>
+  <div class="stepper"><label for="n">${cap(r.unita)}</label><button id="m" aria-label="Meno">−</button><input id="n" type="number" inputmode="decimal" min="${r.passo}" step="${r.passo}" value="${n}"><button id="p" aria-label="Più">+</button></div>
+  <h3>Impasto</h3><div class="rows" id="rows">${b0.map((x,k)=>{const lm=x.nome=="lievito madre";
+    return `<div class="rw${lm?" lm":""}"><div class="row"><span>${esc(cap(x.nome))}<small class="pc"></small>${lm?`<button class="rf" data-k="${k}">Calcola rinfresco</button>`:""}</span><b class="q"></b></div>${rg(x)?`<div class="sl"><input type="range" data-n="${esc(x.nome)}" aria-label="Percentuale ${esc(x.nome)}" min="${x.min}" max="${x.max}" step="${st(x)}" value="${ov[x.nome]??x.def}"></div>`:""}</div>`}).join("")}</div>
+  <button class="back" id="rst" hidden>Ripristina le percentuali della ricetta</button><div class="tot" id="tot"></div>
+  ${(r.extra||[]).map((e,k)=>`<h3>${esc(e[0])}</h3><div class="rows" id="ex${k}"></div>`).join("")}
+  ${r.nota?`<h3>Note</h3><div class="rows"><div class="note">${esc(r.nota)}</div></div>`:""}
+  ${r.cottura?`<h3>Cottura</h3><div class="rows"><div class="note">${esc(r.cottura)}</div></div>`:""}
+  ${r.link?`<h3>Ricetta</h3><div class="rows"><div class="note"><a href="${esc(r.link)}" target="_blank" rel="noopener">Apri la ricetta online</a></div></div>`:""}`;
+  const Q=[...document.querySelectorAll("#rows .q")],PC=[...document.querySelectorAll("#rows .pc")];
+  const upd=()=>{
+    cur=calcola(r,n,ov);
+    cur.forEach((x,k)=>{Q[k].textContent=`${fmt(x.q)} ${x.u}`;PC[k].textContent=sub(x)});
+    if(r.panetto)$("#tot").textContent=`Peso per panetto: circa ${fmt(cur.reduce((s,x)=>s+x.q,0)/n,0)} g`;
+    (r.extra||[]).forEach((e,k)=>$("#ex"+k).innerHTML=e[1].map(([nome,q,u])=>`<div class="row"><span>${esc(cap(nome))}</span><b>${fmt(q*n)} ${u}</b></div>`).join(""));
+    $("#rst").hidden=!Object.keys(ov).length;
+  };
+  const set=v=>{v=parseFloat(v);if(!(v>0))return;n=v;$("#n").value=n;upd()};
+  $("#m").onclick=()=>set(Math.max(r.passo,n-r.passo));
+  $("#p").onclick=()=>set(n+r.passo);
+  $("#n").onchange=e=>set(e.target.value);
+  $("#rows").oninput=e=>{const t=e.target;if(t.type!=="range")return;const d=b0.find(x=>x.nome===t.dataset.n).def,v=parseFloat(t.value);v===d?delete ov[t.dataset.n]:ov[t.dataset.n]=v;save();upd()};
+  $("#rows").onclick=e=>{const b=e.target.closest(".rf");if(b)popup(cur[b.dataset.k].q)};
+  $("#rst").onclick=()=>{ov={};save();document.querySelectorAll("#rows input").forEach(s=>s.value=b0.find(x=>x.nome===s.dataset.n).def);upd()};
+  $("#bk").onclick=()=>history.length>1?history.back():location.hash="";
+  upd();
+}
+function farine(){
+  $("#app").innerHTML='<button class="back" id="bk">‹ Ricette</button><h2>Farine</h2>'+FARINE.map(f=>{
+    const kv=[["Tipo",f[2]!=null?"Tipo "+f[2]:null],["Idratazione max",f[3]],["Utilizzo",f[4]],["Dove acquistarla",f[5]],["Note",f[6]]].filter(x=>x[1]);
+    return `<div class="rows" style="margin-bottom:12px"><div class="fh">${esc(f[0]+" "+f[1])}</div>`+kv.map(x=>`<div class="row kv"><span>${x[0]}</span><b>${esc(x[1])}</b></div>`).join("")+"</div>"}).join("");
+  $("#bk").onclick=()=>history.length>1?history.back():location.hash="";
+}
+function popup(N){
+  const x=rinfresco(N);
+  $("#modal").innerHTML=`<div class="ov" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Rinfresco lievito madre">
+  <h2 style="margin-top:0">Rinfresco lievito madre</h2>
+  <div>La ricetta richiede <b>${fmt(N,1)} g</b> di lievito madre rinfrescato.</div>
+  <div class="big">Parti da ${fmt(x.S,1)} g</div>
+  <table><tr><td>Lievito madre di partenza</td><td>${fmt(x.S,1)} g</td></tr>
+  <tr><td>Farina</td><td>${fmt(x.farina,1)} g</td></tr>
+  <tr><td>Acqua</td><td>${fmt(x.acqua,1)} ml</td></tr>
+  <tr><td>Totale dopo il rinfresco</td><td>${fmt(x.tot,1)} g</td></tr></table>
+  <div class="note" style="padding:8px 0">Dei ${fmt(x.tot,1)} g, ${fmt(N,1)} g vanno nell'impasto e ${fmt(x.S,1)} g restano da conservare.</div>
+  <div class="note" style="padding:0 0 4px">${esc(LM.nota)}</div>
+  <button class="close" id="cl">Chiudi</button></div></div>`;
+  const c=()=>$("#modal").innerHTML="";
+  $("#cl").onclick=c;$("#ov").onclick=e=>{if(e.target.id=="ov")c()};
+  $("#cl").focus();
+}
+function route(){
+  $("#modal").innerHTML="";window.scrollTo(0,0);
+  const m=location.hash.match(/^#r(\d+)$/);
+  location.hash==='#farine'?farine():m&&R[m[1]]?ricetta(+m[1]):home();
+}
+addEventListener("hashchange",route);route();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
